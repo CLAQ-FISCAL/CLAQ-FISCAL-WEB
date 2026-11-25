@@ -71,6 +71,31 @@ export const handler = async (event: MigrationEvent): Promise<{ PhysicalResource
     const appliedNow: string[] = [];
     for (const folder of files) {
       if (applied.has(folder)) continue;
+
+      // This historical Prisma reconciliation migration drops BillingSubscription,
+      // Invoice, and Tenant.stripeCustomerId. If any of that schema is already
+      // present, preserve it and mark the migration handled; the following billing
+      // restoration migration is idempotent and fills in only missing objects.
+      if (folder === '20260828155929_init') {
+        const billingSchema = await client.query(`
+          SELECT
+            to_regclass('"BillingSubscription"') IS NOT NULL
+            OR to_regclass('"Invoice"') IS NOT NULL
+            OR EXISTS (
+              SELECT 1 FROM information_schema.columns
+              WHERE table_schema = 'public'
+                AND table_name = 'Tenant'
+                AND column_name = 'stripeCustomerId'
+            ) AS has_billing_state
+        `);
+        if (billingSchema.rows[0]?.has_billing_state) {
+          await client.query('INSERT INTO schema_migrations (name) VALUES ($1) ON CONFLICT (name) DO NOTHING', [folder]);
+          appliedNow.push(folder);
+          console.warn(JSON.stringify({ level: 'warning', migration: folder, skipped: true, reason: 'preserved-existing-billing-schema' }));
+          continue;
+        }
+      }
+
       const sql = readFileSync(join(directory, folder, 'migration.sql'), 'utf8');
       await client.query('BEGIN');
       try {

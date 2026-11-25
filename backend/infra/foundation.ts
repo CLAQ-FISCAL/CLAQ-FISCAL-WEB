@@ -100,6 +100,12 @@ export class FoundationResources {
         instanceName: 'claq-demo-nat-instance',
         requireImdsv2: true,
       });
+      // Preserve the deployed instance's AZ expression. A synthesized literal AZ
+      // makes CloudFormation replace the running demo NAT instance on every deploy.
+      (natInstance.node.defaultChild as ec2.CfnInstance | undefined)?.addOverride(
+        'Properties.AvailabilityZone',
+        Fn.select(0, Fn.getAzs()),
+      );
 
       // Reuse CDK's existing route logical IDs so CloudFormation updates each
       // default route in place from the NAT Gateway to this instance.

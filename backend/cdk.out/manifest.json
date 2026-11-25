@@ -11,7 +11,7 @@
     },
     "claq-demo": {
       "type": "aws:cloudformation:stack",
-      "environment": "aws://794813216328/af-south-1",
+      "environment": "aws://unknown-account/us-east-1",
       "properties": {
         "templateFile": "claq-demo.template.json",
         "terminationProtection": false,
@@ -20,16 +20,16 @@
           "System": "CLAQ"
         },
         "validateOnSynth": false,
-        "assumeRoleArn": "arn:${AWS::Partition}:iam::794813216328:role/cdk-hnb659fds-deploy-role-794813216328-af-south-1",
-        "cloudFormationExecutionRoleArn": "arn:${AWS::Partition}:iam::794813216328:role/cdk-hnb659fds-cfn-exec-role-794813216328-af-south-1",
-        "stackTemplateAssetObjectUrl": "s3://cdk-hnb659fds-assets-794813216328-af-south-1/cfabc2c913114b0cf9ab2ec43b3d6e1f199cf65b89a3618ca2f6f3a4cb78e292.json",
+        "assumeRoleArn": "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/cdk-hnb659fds-deploy-role-${AWS::AccountId}-us-east-1",
+        "cloudFormationExecutionRoleArn": "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/cdk-hnb659fds-cfn-exec-role-${AWS::AccountId}-us-east-1",
+        "stackTemplateAssetObjectUrl": "s3://cdk-hnb659fds-assets-${AWS::AccountId}-us-east-1/00fd0a9ecdf4b301464c932ac72c4be46666ab592bb8b82545e6f2f9ae16fa92.json",
         "requiresBootstrapStackVersion": 6,
         "bootstrapStackVersionSsmParameter": "/cdk-bootstrap/hnb659fds/version",
         "additionalDependencies": [
           "claq-demo.assets"
         ],
         "lookupRole": {
-          "arn": "arn:${AWS::Partition}:iam::794813216328:role/cdk-hnb659fds-lookup-role-794813216328-af-south-1",
+          "arn": "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/cdk-hnb659fds-lookup-role-${AWS::AccountId}-us-east-1",
           "requiresBootstrapStackVersion": 8,
           "bootstrapStackVersionSsmParameter": "/cdk-bootstrap/hnb659fds/version"
         }
