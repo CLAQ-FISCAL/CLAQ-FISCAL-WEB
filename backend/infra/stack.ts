@@ -134,6 +134,9 @@ export class ClaqStack extends Stack {
       properties: {
         SecretArn: foundation.database.secret!.secretArn,
         MigrationHash: migrationsHash(),
+        ...(props.stage === 'demo' && cfg.databaseHostOverride
+          ? { DatabaseHost: cfg.databaseHostOverride }
+          : {}),
         ...(props.stage === 'demo' && process.env.CLAQ_DEMO_BILLING_RECOVERY_HOST
           ? { BillingRecoveryHost: process.env.CLAQ_DEMO_BILLING_RECOVERY_HOST }
           : {}),

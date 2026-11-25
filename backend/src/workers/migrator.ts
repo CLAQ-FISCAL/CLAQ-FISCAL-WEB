@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { Client } from 'pg';
 import type { CloudFormationCustomResourceEvent } from 'aws-lambda';
 
-type MigrationEvent = CloudFormationCustomResourceEvent & { ResourceProperties: { SecretArn: string; MigrationHash: string; BillingRecoveryHost?: string } };
+type MigrationEvent = CloudFormationCustomResourceEvent & { ResourceProperties: { SecretArn: string; MigrationHash: string; DatabaseHost?: string; BillingRecoveryHost?: string } };
 
 async function copyBillingRecovery(source: Client, target: Client): Promise<void> {
   const sourceTenants = await source.query('SELECT "id", "stripeCustomerId" FROM "Tenant" WHERE "stripeCustomerId" IS NOT NULL');
@@ -44,14 +44,14 @@ export const handler = async (event: MigrationEvent): Promise<{ PhysicalResource
   if (event.RequestType === 'Delete') {
     return { PhysicalResourceId: event.PhysicalResourceId };
   }
-  const { SecretArn, MigrationHash, BillingRecoveryHost } = event.ResourceProperties;
+  const { SecretArn, MigrationHash, DatabaseHost, BillingRecoveryHost } = event.ResourceProperties;
   const secrets = new SecretsManagerClient({});
   const secret = await secrets.send(new GetSecretValueCommand({ SecretId: SecretArn }));
   if (!secret.SecretString) throw new Error('Database secret has no SecretString');
   const credentials = JSON.parse(secret.SecretString) as { username: string; password: string; host: string; port: number; dbname?: string };
 
   const client = new Client({
-    host: credentials.host,
+    host: DatabaseHost ?? credentials.host,
     port: credentials.port,
     user: credentials.username,
     password: credentials.password,
@@ -84,7 +84,7 @@ export const handler = async (event: MigrationEvent): Promise<{ PhysicalResource
         throw new Error(`Migration ${folder} failed: ${err instanceof Error ? err.message : String(err)}`);
       }
     }
-    if (BillingRecoveryHost) {
+    if (BillingRecoveryHost && BillingRecoveryHost !== (DatabaseHost ?? credentials.host)) {
       const recovery = new Client({
         host: BillingRecoveryHost,
         port: credentials.port,

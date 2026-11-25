@@ -87,6 +87,14 @@ export const Header: React.FC<HeaderProps> = ({
     .map(part => part[0]?.toUpperCase() ?? '')
     .join('') || 'C';
 
+  // A previously stored accountant company can refer to the accounting firm itself,
+  // rather than a registered client. Clear it only after the real client list loads.
+  useEffect(() => {
+    if (!isAccountant || !companiesQuery.isSuccess || !activeClient) return;
+    const isRegisteredClient = (companiesQuery.data ?? []).some(company => company.id === activeClient.id);
+    if (!isRegisteredClient) setActiveClient(null);
+  }, [isAccountant, companiesQuery.isSuccess, companiesQuery.data, activeClient, setActiveClient]);
+
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [isAlertsOpen, setIsAlertsOpen] = useState(false);
   const [isCompanySelectOpen, setIsCompanySelectOpen] = useState(false);
@@ -179,7 +187,7 @@ export const Header: React.FC<HeaderProps> = ({
             }}
           >
             <Building2 size={16} color="var(--gold-600)" />
-            <span>{activeClient ? activeClient.name : (user?.companyName || t('header:companyDefault'))}</span>
+            <span>{activeClient ? activeClient.name : (isAccountant ? t('header:allClients') : (user?.companyName || t('header:companyDefault')))}</span>
             {canSwitchCompany && <ChevronDown size={14} color="var(--slate-400)" />}
           </button>
 
@@ -199,36 +207,67 @@ export const Header: React.FC<HeaderProps> = ({
               }}
             >
               <div style={{ padding: '6px 8px', fontSize: '11px', fontWeight: 700, color: 'var(--slate-400)', textTransform: 'uppercase' }}>
-                {t('header:companySwitchTitle')}
+                {t(isAccountant ? 'header:clientSwitchTitle' : 'header:companySwitchTitle')}
               </div>
-              <button
-                onClick={() => {
-                  setActiveClient(null);
-                  setIsCompanySelectOpen(false);
-                }}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  width: '100%',
-                  padding: '8px 10px',
-                  borderRadius: '6px',
-                  border: 'none',
-                  backgroundColor: !activeClient ? 'var(--blue-50)' : 'transparent',
-                  color: !activeClient ? 'var(--blue-600)' : 'var(--slate-700)',
-                  fontSize: '13px',
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                  textAlign: 'left'
-                }}
-              >
-                <span>{user?.companyName || t('header:companySwitchItem')}</span>
-                {!activeClient && <CheckCircle2 size={15} color="var(--blue-600)" />}
-              </button>
+              {isAccountant ? (
+                <button
+                  onClick={() => {
+                    setActiveClient(null);
+                    setIsCompanySelectOpen(false);
+                  }}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    width: '100%',
+                    padding: '8px 10px',
+                    borderRadius: '6px',
+                    border: 'none',
+                    backgroundColor: !activeClient ? 'var(--blue-50)' : 'transparent',
+                    color: !activeClient ? 'var(--blue-600)' : 'var(--slate-700)',
+                    fontSize: '13px',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                    textAlign: 'left'
+                  }}
+                >
+                  <span>{t('header:allClients')}</span>
+                  {!activeClient && <CheckCircle2 size={15} color="var(--blue-600)" />}
+                </button>
+              ) : (
+                <button
+                  onClick={() => {
+                    setActiveClient(null);
+                    setIsCompanySelectOpen(false);
+                  }}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    width: '100%',
+                    padding: '8px 10px',
+                    borderRadius: '6px',
+                    border: 'none',
+                    backgroundColor: !activeClient ? 'var(--blue-50)' : 'transparent',
+                    color: !activeClient ? 'var(--blue-600)' : 'var(--slate-700)',
+                    fontSize: '13px',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                    textAlign: 'left'
+                  }}
+                >
+                  <span>{user?.companyName || t('header:companySwitchItem')}</span>
+                  {!activeClient && <CheckCircle2 size={15} color="var(--blue-600)" />}
+                </button>
+              )}
 
               <div style={{ height: '1px', backgroundColor: 'var(--slate-100)', margin: '6px 0' }} />
 
-              {switchableClients.map(cli => (
+              {isAccountant && switchableClients.length === 0 ? (
+                <div style={{ padding: '8px 10px', color: 'var(--slate-500)', fontSize: '12px' }}>
+                  {t('header:noRegisteredClients')}
+                </div>
+              ) : switchableClients.map(cli => (
                 <button
                   key={cli.id}
                   onClick={() => {

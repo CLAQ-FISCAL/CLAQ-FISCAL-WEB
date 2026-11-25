@@ -11,6 +11,8 @@ export type StageConfig = {
   logRetentionDays: number;
   demoBanner: boolean;
   alertsFromEmail: string;
+  /** Optional stage-specific database host, used to repoint demo Lambdas to a recovered database. */
+  databaseHostOverride?: string;
   googleClientId?: string;
   googleClientSecret?: string;
   microsoftClientId?: string;
