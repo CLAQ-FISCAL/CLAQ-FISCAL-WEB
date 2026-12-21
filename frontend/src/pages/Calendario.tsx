@@ -22,6 +22,8 @@ import { useAppState } from '../context/AppStateContext';
 import { FiscalObligation, ObligationCategory, TaxAuthority } from '../types';
 import { formatMZN, formatDate } from '../utils/formatters';
 import { CalendarEngine } from '../utils/calendarEngine';
+import { referenceDeadlines, TAX_TYPES, TAX_DESCRIPTIONS } from '../data/taxCalendarReference';
+import { OFFICIAL_TAX_LEGISLATION } from '../data/officialTaxLegislation';
 
 interface CalendarioProps {
   onNavigate: (path: string) => void;
@@ -46,6 +48,8 @@ export const Calendario: React.FC<CalendarioProps> = ({ onNavigate }) => {
 
   const [filterCategory, setFilterCategory] = useState<string>('all');
   const [filterAuthority, setFilterAuthority] = useState<string>('all');
+  const [taxInfo, setTaxInfo] = useState<keyof typeof TAX_TYPES | null>(null);
+  const [selectedReferenceId, setSelectedReferenceId] = useState<string | null>(null);
   const [selectedDayObligation, setSelectedDayObligation] = useState<FiscalObligation | null>(null);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
 
@@ -59,6 +63,27 @@ export const Calendario: React.FC<CalendarioProps> = ({ onNavigate }) => {
 
   // Dynamic Month Grid Matrix
   const fullCalendarDays = CalendarEngine.getMonthGrid(displayYear, displayMonthIndex);
+  const language = i18n.language.toLowerCase().startsWith('pt') ? 'pt' : 'en';
+  const referenceItems = referenceDeadlines(displayYear, displayMonthIndex).filter(item => {
+    if (filterCategory !== 'all' && !item.taxes.some(tax => tax === filterCategory)) return false;
+    if (filterAuthority === 'INSS') return item.taxes.includes('INSS');
+    if (filterAuthority === 'AT') return !item.taxes.includes('INSS') && !item.taxes.includes('TAE');
+    if (filterAuthority === 'Municipio') return item.taxes.includes('TAE');
+    return filterAuthority === 'all';
+  });
+  const selectedTaxInfo = taxInfo && (filterCategory === 'all' || filterCategory === taxInfo) ? taxInfo : null;
+  const taxDocumentIds: Partial<Record<keyof typeof TAX_TYPES, string>> = {
+    IVA: 'moz-civa', IRPS: 'moz-irps', IRPC: 'moz-irpc', ISPC: 'moz-ispc', TAE: 'moz-economic-activity-fee'
+  };
+  const taxDocument = selectedTaxInfo
+    ? OFFICIAL_TAX_LEGISLATION(language).find(doc => doc.id === taxDocumentIds[selectedTaxInfo])
+    : undefined;
+  const taxSources: Partial<Record<keyof typeof TAX_TYPES, string>> = {
+    INSS: 'https://www.inss.gov.mz/direitos-e-obrigacoes-do-contribuinte/',
+    IPM: 'https://mireme.gov.mz/wp-content/uploads/2022/03/Decreto-28.2015-Regulamento-do-Regime-Especifico-de-Tributacao-e-de-Beneficios-Fiscais-para-a-Actividade-Mineira.pdf',
+    IPP: 'https://inp.gov.mz/politicas-e-quadro-legal/',
+    IS: 'https://www.at.gov.mz/legislacao/fiscal'
+  };
 
   // Filter Obligations
   const filteredObligations = obligations.filter(obl => {
@@ -218,6 +243,10 @@ export const Calendario: React.FC<CalendarioProps> = ({ onNavigate }) => {
               <option value="INSS">{t('calendar:optINSSDesc')}</option>
               <option value="IRPS">{t('calendar:optIRPSDesc')}</option>
               <option value="IRPC">{t('calendar:optIRPCDesc')}</option>
+              <option value="IS">IS</option>
+              <option value="IPM">IPM</option>
+              <option value="IPP">IPP</option>
+              <option value="ISPC">ISPC</option>
               <option value="TAE">{t('calendar:optTAEDesc')}</option>
               <option value="Alvara">{t('calendar:optAlvara')}</option>
             </select>
@@ -259,7 +288,9 @@ export const Calendario: React.FC<CalendarioProps> = ({ onNavigate }) => {
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: '8px' }}>
           {fullCalendarDays.map((dayInfo, idx) => {
             const dayObligations = filteredObligations.filter(o => o.dueDate === dayInfo.dateString);
-            const isSelected = selectedDayObligation && dayObligations.some(o => o.id === selectedDayObligation.id);
+            const dayReferences = referenceItems.filter(item => item.date === dayInfo.dateString);
+            const isSelected = (selectedDayObligation && dayObligations.some(o => o.id === selectedDayObligation.id)) ||
+              dayReferences.some(item => item.id === selectedReferenceId);
 
             return (
               <div
@@ -267,6 +298,9 @@ export const Calendario: React.FC<CalendarioProps> = ({ onNavigate }) => {
                 onClick={() => {
                   if (dayObligations.length > 0) {
                     setSelectedDayObligation(dayObligations[0]);
+                  } else if (dayReferences.length > 0) {
+                    setSelectedReferenceId(dayReferences[0].id);
+                    document.getElementById('reference-' + dayReferences[0].id)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
                   } else if (dayInfo.isCurrentMonth) {
                     setNewDueDate(dayInfo.dateString);
                     setIsAddModalOpen(true);
@@ -310,39 +344,13 @@ export const Calendario: React.FC<CalendarioProps> = ({ onNavigate }) => {
                   )}
                 </div>
 
-                {/* Chips */}
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '3px', marginTop: '4px' }}>
-                  {dayObligations.map(obl => (
-                    <div
-                      key={obl.id}
-                      style={{
-                        fontSize: '10.5px',
-                        fontWeight: 700,
-                        padding: '3px 6px',
-                        borderRadius: '5px',
-                        backgroundColor:
-                          obl.status === 'pago'
-                            ? '#ECFDF5'
-                            : obl.category === 'IVA'
-                            ? '#2563EB'
-                            : obl.category === 'INSS'
-                            ? '#F59E0B'
-                            : '#10B981',
-                        color: obl.status === 'pago' ? '#059669' : '#FFFFFF',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                        whiteSpace: 'nowrap'
-                      }}
-                      title={`${obl.title} - ${formatMZN(obl.amount)}`}
-                    >
-                      <span>{obl.category}</span>
-                      {obl.status === 'pago' && <CheckCircle2 size={11} color="#059669" />}
-                    </div>
-                  ))}
-                </div>
+                {(dayReferences.length > 0 || dayObligations.length > 0) && (
+                  <span
+                    role="img"
+                    aria-label={t('calendar:dateHasDeadlines')}
+                    style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#DC2626', alignSelf: 'center', marginBottom: '3px' }}
+                  />
+                )}
               </div>
             );
           })}
@@ -418,6 +426,54 @@ export const Calendario: React.FC<CalendarioProps> = ({ onNavigate }) => {
           </form>
         </aside>
       )}
+      {/* Public reference schedule, independent of the selected client's records. */}
+      <section className="card calendar-reference" style={{ padding: '24px' }}>
+        <h2 style={{ fontSize: '19px', fontWeight: 800, color: 'var(--slate-900)' }}>
+          {t('calendar:referenceTitle', { month: displayMonthLabel })}
+        </h2>
+        <p style={{ fontSize: '13px', color: 'var(--slate-500)', marginTop: '4px' }}>{t('calendar:referenceNote')}</p>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', margin: '16px 0' }}>
+          {(Object.keys(TAX_TYPES) as (keyof typeof TAX_TYPES)[]).map(tax => (
+            <button key={tax} type="button" className="btn btn-secondary btn-sm"
+              onClick={() => { setFilterCategory(tax); setTaxInfo(tax); }}
+              title={TAX_TYPES[tax][language]} aria-pressed={filterCategory === tax}>
+              {tax}
+            </button>
+          ))}
+          {filterCategory !== 'all' && <button type="button" className="btn btn-ghost btn-sm"
+            onClick={() => { setFilterCategory('all'); setTaxInfo(null); }}>{t('calendar:allCategories')}</button>}
+        </div>
+        {selectedTaxInfo && (
+          <div style={{ padding: '14px', background: 'var(--blue-50)', borderRadius: '10px', marginBottom: '16px' }}>
+            <strong>{selectedTaxInfo} — {TAX_TYPES[selectedTaxInfo][language]}</strong>
+            <p style={{ fontSize: '13px', marginTop: '4px', lineHeight: 1.5 }}>{TAX_DESCRIPTIONS[selectedTaxInfo][language]}</p>
+            {(taxDocument?.pdfUrl || (selectedTaxInfo && taxSources[selectedTaxInfo])) && <div><a href={taxDocument?.pdfUrl || (selectedTaxInfo ? taxSources[selectedTaxInfo] : undefined)} target="_blank" rel="noopener noreferrer">
+              {t('calendar:officialSource')} <span aria-hidden="true">↗</span>
+            </a></div>}
+          </div>
+        )}
+        {referenceItems.length === 0 && <p>{t('calendar:noReference')}</p>}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+          {referenceItems.map(item => (
+            <article key={item.id} id={'reference-' + item.id} style={{ display: 'flex', gap: '14px', alignItems: 'flex-start', padding: '14px', border: selectedReferenceId === item.id ? '1px solid var(--blue-600)' : '1px solid var(--slate-200)', borderRadius: '10px' }}>
+              <time dateTime={item.date} style={{ flexShrink: 0, textAlign: 'center', background: 'var(--blue-50)', color: 'var(--blue-700)', borderRadius: '8px', padding: '7px 10px', fontWeight: 800 }}>
+                {formatDate(item.date)}
+              </time>
+              <div style={{ minWidth: 0, flex: 1 }}>
+                <h3 style={{ fontSize: '15px', fontWeight: 700 }}>{item.title[language]}</h3>
+                <p style={{ fontSize: '13px', color: 'var(--slate-600)', marginTop: '4px', lineHeight: 1.5 }}>{item.description[language]}</p>
+                <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '10px', marginTop: '8px', fontSize: '12px' }}>
+                  {item.taxes.map(tax => <button key={tax} className="btn btn-secondary btn-sm" type="button"
+                    onClick={() => { setFilterCategory(tax); setTaxInfo(tax); }} title={TAX_TYPES[tax][language]}>
+                    {tax} · {TAX_TYPES[tax][language]}
+                  </button>)}
+                  <a href={item.source} target="_blank" rel="noopener noreferrer">{t('calendar:officialSource')} ↗</a>
+                </div>
+              </div>
+            </article>
+          ))}
+        </div>
+      </section>
       </div>
 
       {/* Selected Day Obligation Drawer / Detail Card */}

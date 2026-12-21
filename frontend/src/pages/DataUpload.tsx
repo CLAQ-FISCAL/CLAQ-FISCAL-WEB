@@ -100,6 +100,14 @@ export const DataUpload: React.FC = () => {
   // `exceptionCount` is the historical total; `exceptions` only contains rows still awaiting a decision.
   const pendingCount = batch?.exceptions.length ?? 0;
   const isApplied = batch?.status === 'APPLIED';
+  const chartStates = MATCH_STATE_ORDER.map(state => ({
+    state,
+    count: batch?.counts[state] ?? 0
+  })).filter(item => item.count > 0);
+  const chartColors: Record<MatchStateName, string> = {
+    MATCHED: '#059669', AMOUNT_MISMATCH: '#d97706', UNMATCHED: '#2563eb',
+    NOT_APPLICABLE: '#64748b', DUPLICATE: '#9333ea', INVALID: '#dc2626'
+  };
 
   const bulkStates = useMemo(() => {
     if (!batch) return [] as { state: MatchStateName; count: number; decisions: RowDecisionName[] }[];
@@ -456,6 +464,45 @@ export const DataUpload: React.FC = () => {
               {batchQuery.isFetching ? <Loader2 size={13} className="claq-spin" /> : <RefreshCw size={13} />}
               <span>{t('uploads:retry')}</span>
             </button>
+          </div>
+        </section>
+      )}
+
+      {batch && batch.rowCount > 0 && (
+        <section className="card upload-card">
+          <div>
+            <h3 className="upload-card-title">{t('uploads:chartTitle')}</h3>
+            <p className="upload-card-desc">{t('uploads:chartDescription')}</p>
+          </div>
+          <div className="upload-chart">
+            <div className="upload-chart-ring" role="img" aria-label={t('uploads:chartTotal', { count: batch.rowCount })}
+              style={{ background: `conic-gradient(${chartStates.map((item, index) => {
+                const start = chartStates.slice(0, index).reduce((sum, entry) => sum + entry.count, 0) / batch.rowCount * 100;
+                const end = start + item.count / batch.rowCount * 100;
+                return `${chartColors[item.state]} ${start}% ${end}%`;
+              }).join(', ')})` }}>
+              <div className="upload-chart-center">
+                <strong>{batch.rowCount}</strong>
+                <span>{t('uploads:summaryRows')}</span>
+              </div>
+            </div>
+            <div className="upload-chart-legend">
+              {chartStates.map(({ state, count }) => (
+                <div key={state} className="upload-chart-row">
+                  <span className="upload-chart-dot" style={{ backgroundColor: chartColors[state] }} />
+                  <span>{t(`uploads:matchState${state}`)}</span>
+                  <strong>{count} · {Math.round(count / batch.rowCount * 100)}%</strong>
+                </div>
+              ))}
+            </div>
+          </div>
+          <div className="upload-chart-bars" aria-label={t('uploads:chartBreakdown')}>
+            {chartStates.map(({ state, count }) => (
+              <div key={state}>
+                <div className="upload-chart-row"><span>{t(`uploads:matchState${state}`)}</span><strong>{count}</strong></div>
+                <div className="upload-chart-track"><div style={{ width: `${count / batch.rowCount * 100}%`, backgroundColor: chartColors[state] }} /></div>
+              </div>
+            ))}
           </div>
         </section>
       )}

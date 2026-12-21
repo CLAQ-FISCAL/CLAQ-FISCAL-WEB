@@ -1,4 +1,9 @@
 {
+  "referenceTitle": "Deadlines · {{month}}",
+  "dateHasDeadlines": "Date with deadlines",
+  "referenceNote": "Indicative national schedule. Applicability depends on the taxpayer and financial year. Confirm dates, holidays and official extensions before filing.",
+  "officialSource": "Official source",
+  "noReference": "No reference deadlines match these filters.",
   "obligationRegistered": "Obligation registered for {{month}}",
   "csvTitle": "Title",
   "csvCategory": "Category",

@@ -4,6 +4,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { AppError } from '../lib/http';
 import type { RuleContent } from '../rules';
 import { generateObligations, parseTemplate, validateStatusTransition, type ObligationTemplate } from './obligations';
+import { IMPORT_DEMO_MARKER, IMPORT_DEMO_TEMPLATES, IMPORT_DEMO_VERSION, importDemoEnabled } from './importDemoFixtures';
 
 Decimal.set({ precision: 24, rounding: Decimal.ROUND_HALF_UP });
 
@@ -230,6 +231,23 @@ export type IndexedTemplate = {
 
 export type TemplateIndex = Map<string, IndexedTemplate>;
 
+/** Add synthetic matches to the demo importer only. Real rules always take precedence. */
+export function withImportDemoTemplates(index: TemplateIndex, year: number): TemplateIndex {
+  if (!importDemoEnabled()) return index;
+  const result = new Map(index);
+  for (const { code, template } of IMPORT_DEMO_TEMPLATES) {
+    const key = normalizeTitle(template.title);
+    if (!result.has(key)) {
+      result.set(key, {
+        code, template, version: IMPORT_DEMO_VERSION, sourceUrl: IMPORT_DEMO_MARKER,
+        effectiveFrom: new Date(Date.UTC(year, 0, 1)), effectiveTo: new Date(Date.UTC(year + 1, 0, 1) - 1),
+        fixedAmount: null, rate: null,
+      });
+    }
+  }
+  return result;
+}
+
 /** Reads the verifiable amount out of approved rule content: `amount` (fixed) or `rate`. */
 function expectedFromContent(content: RuleContent, baseAmount: Decimal | null): Decimal | null {
   if (typeof content.amount === 'number' && Number.isFinite(content.amount)) {
@@ -452,7 +470,7 @@ export async function stageUpload(tx: Prisma.TransactionClient, opts: StageOptio
   // were approved and in force back then, not against whatever is approved today.
   const years = [...new Set(staged.map((r) => r.dueAt?.getUTCFullYear()).filter((y): y is number => typeof y === 'number'))];
   const byYear = new Map<number, TemplateIndex>();
-  for (const year of years) byYear.set(year, await loadTemplateIndex(tx, new Date(Date.UTC(year, 6, 1))));
+  for (const year of years) byYear.set(year, withImportDemoTemplates(await loadTemplateIndex(tx, new Date(Date.UTC(year, 6, 1))), year));
   const current = await loadTemplateIndex(tx, new Date());
 
   const seen = new Set<string>();
@@ -658,7 +676,22 @@ export async function applyUpload(tx: Prisma.TransactionClient, opts: { tenantId
       continue;
     }
     const key = `${row.normalizedTitle ?? ''}|${row.dueAt.toISOString().slice(0, 10)}`;
-    const target = byKey.get(key);
+    let target = byKey.get(key);
+    // Demo fixtures are isolated from the official rule catalogue. Only materialize
+    // a synthetic obligation for a row previously matched to the same fixture.
+    const fixture = importDemoEnabled() && row.matchState === 'MATCHED'
+      ? IMPORT_DEMO_TEMPLATES.find((f) => f.code === row.matchedTemplateCode && normalizeTitle(f.template.title) === row.normalizedTitle)
+      : undefined;
+    if (!target && fixture) {
+      const created = await tx.obligation.create({ data: {
+        tenantId: opts.tenantId, companyId, title: fixture.template.title, dueAt: row.dueAt,
+        status: 'UPCOMING', ruleVersion: IMPORT_DEMO_VERSION,
+        sourceSnapshot: { synthetic: true, marker: IMPORT_DEMO_MARKER, code: fixture.code },
+      }, select: { id: true, title: true, dueAt: true, status: true } });
+      target = created;
+      byKey.set(key, created);
+      result.obligationsCreated += 1;
+    }
     if (!target) {
       // The template exists but the obligation was never generated for this year.
       result.skipped += 1;
@@ -681,7 +714,7 @@ export async function applyUpload(tx: Prisma.TransactionClient, opts: { tenantId
     const generated = await generateObligations(tx, { tenantId: opts.tenantId, companyId, actorId: opts.actorId, requestId: opts.requestId, year });
     obligationsCreated += generated.created;
   }
-  result.obligationsCreated = obligationsCreated;
+  result.obligationsCreated += obligationsCreated;
 
   await tx.uploadBatch.update({ where: { id: batch.id }, data: { status: 'APPLIED', appliedAt: new Date() } });
   await tx.auditEvent.create({

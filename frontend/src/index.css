@@ -398,13 +398,26 @@ h1, h2, h3, h4, h5, h6 {
 /* Keep the obligation editor beside the calendar when it is open. */
 .calendar-workspace {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1.4fr) minmax(320px, 0.8fr);
   align-items: start;
   gap: 20px;
 }
 
 .calendar-workspace--with-form {
   grid-template-columns: minmax(0, 1fr) minmax(320px, 400px);
+}
+
+.calendar-workspace--with-form .calendar-obligation-form {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+}
+
+.calendar-workspace--with-form .calendar-reference {
+  grid-column: 1;
+}
+
+.calendar-reference {
+  min-width: 0;
 }
 
 .calendar-workspace > .card:first-child {
@@ -417,8 +430,15 @@ h1, h2, h3, h4, h5, h6 {
 }
 
 @media (max-width: 1100px) {
+  .calendar-workspace,
   .calendar-workspace--with-form {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .calendar-workspace--with-form .calendar-obligation-form,
+  .calendar-workspace--with-form .calendar-reference {
+    grid-column: auto;
+    grid-row: auto;
   }
 
   .calendar-obligation-form {

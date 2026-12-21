@@ -1,5 +1,9 @@
 {
   "pageTitle": "Data Import",
+  "chartTitle": "Analysis overview",
+  "chartDescription": "Distribution of rows in the uploaded file by reconciliation result.",
+  "chartTotal": "{{count}} rows analyzed",
+  "chartBreakdown": "Rows by reconciliation result",
   "pageSubtitle": "Upload the client obligation sheet, reconcile it against approved rules and apply the decisions.",
 
   "workflowLabel": "Import workflow",

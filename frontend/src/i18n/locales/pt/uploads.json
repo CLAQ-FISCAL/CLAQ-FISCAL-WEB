@@ -1,5 +1,9 @@
 {
   "pageTitle": "Importação de Dados",
+  "chartTitle": "Resumo da análise",
+  "chartDescription": "Distribuição das linhas do ficheiro por resultado da reconciliação.",
+  "chartTotal": "{{count}} linhas analisadas",
+  "chartBreakdown": "Linhas por resultado da reconciliação",
   "pageSubtitle": "Carregue a folha de obrigações do cliente, reconcilie com as regras aprovadas e aplique as decisões.",
 
   "workflowLabel": "Fluxo de importação",

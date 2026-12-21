@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { Prisma } from '@prisma/client';
 import Decimal from 'decimal.js';
 import {
@@ -416,6 +416,37 @@ describe('loadTemplateIndex', () => {
 });
 
 describe('stageUpload', () => {
+  it('matches the investor sample only in the demo environment', async () => {
+    const sample = [
+      'obligationTitle,dueDate,category,authority,periodicity,amount,currency,status',
+      'IVA — Declaração e Pagamento,2027-01-15,TAX,AT,MONTHLY,50000,MZN,UPCOMING',
+      'IVA — Declaração e Pagamento,2027-02-15,TAX,AT,MONTHLY,42000,MZN,UPCOMING',
+      'IVA — Declaração e Pagamento,2027-03-15,TAX,AT,MONTHLY,47500,MZN,UPCOMING',
+      'INSS — Contribuição Mensal,2027-01-10,CONTRIBUTION,INSS,MONTHLY,12000,MZN,UPCOMING',
+      'INSS — Contribuição Mensal,2027-02-10,CONTRIBUTION,INSS,MONTHLY,12500,MZN,PAID',
+      'IRPC — 1º Pagamento por Conta,2027-05-15,TAX,AT,MONTHLY,35000,MZN,UPCOMING',
+      'TAE — Taxa de Actividade Económica,2027-03-31,MUNICIPAL,Municipio,ANNUAL,8000,MZN,UPCOMING',
+      'Alvará Comercial — Renovação Anual,2027-02-28,MUNICIPAL,BAU,ANNUAL,3500,MZN,UPCOMING',
+      'IVA — Declaração e Pagamento,2027-03-15,TAX,AT,MONTHLY,47500,MZN,UPCOMING',
+      'IRPS — Retenção Mensal,2027-02-20,TAX,AT,MONTHLY,6200,MZN,UPCOMING',
+      'IVA — Sem Movimento,2027-06-15,TAX,AT,MONTHLY,0,MZN,NOT_APPLICABLE',
+      'IVA — Data Inválida,not-a-date,TAX,AT,MONTHLY,1000,MZN,UPCOMING',
+      'INSS — Montante Inválido,2027-04-10,CONTRIBUTION,INSS,MONTHLY,invalid,MZN,UPCOMING',
+    ].join('\n');
+    try {
+      vi.stubEnv('APP_ENV', 'demo');
+      const { tx } = fakeTx({ rules: [] });
+      const view = await stageUpload(tx, { ...STAGE_OPTS, content: sample });
+      expect(view.counts).toEqual({ MATCHED: 8, DUPLICATE: 1, UNMATCHED: 1, NOT_APPLICABLE: 1, INVALID: 2 });
+      vi.stubEnv('APP_ENV', 'prod');
+      const production = await stageUpload(fakeTx({ rules: [] }).tx, { ...STAGE_OPTS, content: sample });
+      expect(production.counts.MATCHED).toBeUndefined();
+      expect(production.counts.UNMATCHED).toBe(9);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it('stages a clean file with nothing left for a human to do', async () => {
     const { tx } = fakeTx();
     const view = await stageUpload(tx, { ...STAGE_OPTS, content: csv('400889900,IVA,MONTHLY,2026-01-15,14400.00,90000.00,SUBMITTED') });
@@ -524,6 +555,21 @@ describe('decideRows', () => {
 });
 
 describe('applyUpload', () => {
+  it('creates only a marked synthetic obligation for a demo fixture match', async () => {
+    try {
+      vi.stubEnv('APP_ENV', 'demo');
+      const { tx, state } = fakeTx({ rules: [] });
+      const view = await stageUpload(tx, { ...STAGE_OPTS, content: 'obligationTitle,dueDate,status\nIVA — Declaração e Pagamento,2027-01-15,UPCOMING' });
+      expect(view.counts).toEqual({ MATCHED: 1 });
+      const result = await applyUpload(tx, { tenantId: 'tenant-1', uploadId: view.id, actorId: 'user-1', requestId: 'req-2' });
+      expect(result.obligationsCreated).toBe(1);
+      expect(state.obligations[0].sourceSnapshot).toEqual({ synthetic: true, marker: 'CLAQ_IMPORT_V1', code: 'DEMO_OBL_IVA' });
+      expect(state.createdRules).toHaveLength(0);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   const stageAndDecide = async (onDisputedAmount: 'TRUST_UPLOAD' | 'TRUST_RULE' | 'REJECT') => {
     const { tx, state } = fakeTx({
       obligations: [{ id: 'obl-iva', tenantId: 'tenant-1', companyId: 'company-1', title: 'IVA', dueAt: new Date('2026-01-15T23:59:59.000Z'), status: 'UPCOMING' }],

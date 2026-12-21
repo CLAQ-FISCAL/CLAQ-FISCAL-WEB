@@ -104,6 +104,19 @@
   padding: 24px;
 }
 
+.upload-chart { display: flex; align-items: center; flex-wrap: wrap; gap: 24px; }
+.upload-chart-ring { width: 148px; height: 148px; border-radius: 50%; display: grid; place-items: center; flex-shrink: 0; }
+.upload-chart-center { width: 108px; height: 108px; border-radius: 50%; background: white; display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--slate-700); }
+.upload-chart-center strong { font-size: 24px; }
+.upload-chart-center span { font-size: 12px; }
+.upload-chart-legend { flex: 1 1 230px; display: grid; gap: 10px; }
+.upload-chart-row { display: flex; align-items: center; gap: 9px; font-size: 13px; color: var(--slate-700); }
+.upload-chart-row strong { margin-left: auto; white-space: nowrap; }
+.upload-chart-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+.upload-chart-bars { display: grid; gap: 12px; }
+.upload-chart-track { height: 8px; background: var(--slate-100); border-radius: 6px; overflow: hidden; margin-top: 5px; }
+.upload-chart-track > div { height: 100%; border-radius: inherit; }
+
 .upload-card-head {
   display: flex;
   align-items: center;

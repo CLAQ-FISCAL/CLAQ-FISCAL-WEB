@@ -1,4 +1,9 @@
 {
+  "referenceTitle": "Prazos · {{month}}",
+  "dateHasDeadlines": "Data com prazos",
+  "referenceNote": "Calendário nacional indicativo. A aplicação depende do contribuinte e do exercício fiscal. Confirme datas, feriados e prorrogações oficiais antes da entrega.",
+  "officialSource": "Fonte oficial",
+  "noReference": "Nenhum prazo de referência corresponde aos filtros.",
   "obligationRegistered": "Obrigação registada para {{month}}",
   "csvTitle": "Título",
   "csvCategory": "Categoria",

@@ -1,5 +1,5 @@
 export type ObligationStatus = 'pago' | 'pendente' | 'a_vencer' | 'vencido' | 'a_renovar';
-export type ObligationCategory = 'IVA' | 'INSS' | 'IRPS' | 'IRPC' | 'TAE' | 'Alvara' | 'IS' | 'Outros';
+export type ObligationCategory = 'IVA' | 'INSS' | 'IRPS' | 'IRPC' | 'TAE' | 'Alvara' | 'IS' | 'IPM' | 'IPP' | 'ISPC' | 'Outros';
 export type TaxAuthority = 'AT' | 'INSS' | 'Municipio' | 'BAU' | 'Geral';
 
 export interface FiscalObligation {
