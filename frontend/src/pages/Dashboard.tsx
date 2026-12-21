@@ -29,6 +29,9 @@ import { useCompanies } from '../hooks/useUploads';
 import { OFFICIAL_GAZETTE_FEED } from '../data/officialGazetteFeed';
 import { CalendarEngine } from '../utils/calendarEngine';
 import { formatMZN, formatDate } from '../utils/formatters';
+import { TaxCalendarDots } from '../components/TaxCalendarDots';
+import { TAX_CALENDAR_COLORS, calendarTaxTypes } from '../data/taxCalendarColors';
+import { referenceDeadlines } from '../data/taxCalendarReference';
 
 interface DashboardProps {
   onNavigate: (path: string) => void;
@@ -79,6 +82,10 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
 
   // Dynamic Month Grid for current live month
   const calendarDays = CalendarEngine.getMonthGrid(currentYear, currentMonthIndex);
+  const calendarReferences = referenceDeadlines(currentYear, currentMonthIndex);
+  const calendarLegend = calendarTaxTypes(['IVA', 'INSS', 'TAE', ...calendarReferences.flatMap(item => item.taxes), ...clientObligations
+    .filter(o => o.dueDate.startsWith(`${currentYear}-${String(currentMonthIndex + 1).padStart(2, '0')}-`))
+    .map(o => o.category)]);
 
   // Dynamic KPIs
   const activeObligations = clientObligations.filter(o => o.status !== 'pago');
@@ -277,9 +284,9 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
 
           {/* Calendar Grid Cells */}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: '6px' }}>
-            {calendarDays.slice(0, 28).map((dayInfo, idx) => {
+            {calendarDays.map((dayInfo, idx) => {
               const dayObligations = clientObligations.filter(o => o.dueDate === dayInfo.dateString);
-              const hasTax = dayObligations.length > 0 ? dayObligations[0].category : null;
+              const dayReferences = calendarReferences.filter(item => item.date === dayInfo.dateString);
               const isSelected = selectedCalDate === dayInfo.dateString;
 
               return (
@@ -317,22 +324,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
                     {dayInfo.dayNumber}
                   </span>
 
-                  {hasTax && (
-                    <span
-                      style={{
-                        fontSize: '9.5px',
-                        fontWeight: 800,
-                        padding: '2px 5px',
-                        borderRadius: '4px',
-                        backgroundColor: hasTax === 'IVA' ? '#2563EB' : hasTax === 'INSS' ? '#F59E0B' : '#10B981',
-                        color: '#FFFFFF',
-                        textAlign: 'center',
-                        display: 'inline-block'
-                      }}
-                    >
-                      • {hasTax}
-                    </span>
-                  )}
+                  <TaxCalendarDots types={[...dayReferences.flatMap(item => item.taxes), ...dayObligations.map(o => o.category)]} />
                 </div>
               );
             })}
@@ -340,19 +332,11 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
 
           {/* Bottom helper */}
           <div style={{ marginTop: '16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '12px', color: 'var(--slate-500)' }}>
-            <div style={{ display: 'flex', gap: '16px' }}>
-              <span style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
-                <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#2563EB' }}></span>
-                IVA (AT)
-              </span>
-              <span style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
-                <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#F59E0B' }}></span>
-                {t('dashboard:inssLegend')}
-              </span>
-              <span style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
-                <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#10B981' }}></span>
-                {t('dashboard:taeLegend')}
-              </span>
+            <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
+              {calendarLegend.map(type => <span key={type} style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
+                <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: TAX_CALENDAR_COLORS[type] }} />
+                {type === 'IVA' ? 'IVA (AT)' : type === 'INSS' ? t('dashboard:inssLegend') : type === 'TAE' ? t('dashboard:taeLegend') : type}
+              </span>)}
             </div>
 
             <button

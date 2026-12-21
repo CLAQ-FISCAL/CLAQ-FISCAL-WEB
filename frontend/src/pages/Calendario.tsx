@@ -24,6 +24,8 @@ import { formatMZN, formatDate } from '../utils/formatters';
 import { CalendarEngine } from '../utils/calendarEngine';
 import { referenceDeadlines, TAX_TYPES, TAX_DESCRIPTIONS } from '../data/taxCalendarReference';
 import { OFFICIAL_TAX_LEGISLATION } from '../data/officialTaxLegislation';
+import { TaxCalendarDots } from '../components/TaxCalendarDots';
+import { TAX_CALENDAR_COLORS, calendarTaxTypes } from '../data/taxCalendarColors';
 
 interface CalendarioProps {
   onNavigate: (path: string) => void;
@@ -344,17 +346,20 @@ export const Calendario: React.FC<CalendarioProps> = ({ onNavigate }) => {
                   )}
                 </div>
 
-                {(dayReferences.length > 0 || dayObligations.length > 0) && (
-                  <span
-                    role="img"
-                    aria-label={t('calendar:dateHasDeadlines')}
-                    style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#DC2626', alignSelf: 'center', marginBottom: '3px' }}
-                  />
-                )}
+                <span style={{ alignSelf: 'center', marginBottom: '3px' }}>
+                  <TaxCalendarDots types={[...dayReferences.flatMap(item => item.taxes), ...dayObligations.map(o => o.category)]} />
+                </span>
               </div>
             );
           })}
         </div>
+      </div>
+
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px', marginTop: '12px', fontSize: '12px' }}>
+        {calendarTaxTypes([...referenceItems.flatMap(item => item.taxes), ...filteredObligations.map(o => o.category)]).map(type =>
+          <span key={type} style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+            <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: TAX_CALENDAR_COLORS[type] }} />{type}
+          </span>)}
       </div>
 
       {isAddModalOpen && (
