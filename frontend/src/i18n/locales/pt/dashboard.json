@@ -22,6 +22,7 @@
   "municipalCompliance": "Conformidade Municipal",
   "fiscalSituation": "Situação Fiscal",
   "companyFallback": "Empresa",
+  "selectClient": "Selecione um cliente",
   "fiscalAttention": "Atenção",
   "noFinesOrDelays": "Sem multas ou atrasos",
   "overdueObligations_one": "{{count}} obrigação em atraso",

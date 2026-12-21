@@ -22,6 +22,7 @@
   "municipalCompliance": "Municipal Compliance",
   "fiscalSituation": "Fiscal Situation",
   "companyFallback": "Company",
+  "selectClient": "Select a client",
   "fiscalAttention": "Attention",
   "noFinesOrDelays": "No fines or delays",
   "overdueObligations_one": "{{count}} overdue obligation",

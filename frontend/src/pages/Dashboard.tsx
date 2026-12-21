@@ -24,6 +24,8 @@ import {
 } from 'lucide-react';
 import { useTranslation, Trans } from 'react-i18next';
 import { useAppState } from '../context/AppStateContext';
+import { useAudience } from '../hooks/useAudience';
+import { useCompanies } from '../hooks/useUploads';
 import { OFFICIAL_GAZETTE_FEED } from '../data/officialGazetteFeed';
 import { CalendarEngine } from '../utils/calendarEngine';
 import { formatMZN, formatDate } from '../utils/formatters';
@@ -39,11 +41,21 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
     obligations,
     alerts,
     activeClient,
+    clients,
+    isAuthenticated,
+    isAuthReady,
+    activeTenantId,
     unreadAlertsCount,
     setIsWhatsAppModalOpen,
     setIsAIAssistantOpen,
     openAIAssistantWithPrompt
   } = useAppState();
+  const { isAccountant } = useAudience();
+  const companiesQuery = useCompanies(isAccountant && isAuthenticated && isAuthReady && !!activeTenantId, activeTenantId);
+  const selectedRegisteredClient = activeClient && (isAuthenticated
+    ? companiesQuery.isSuccess && companiesQuery.data.some(company => company.id === activeClient.id)
+    : clients.some(client => client.id === activeClient.id)) ? activeClient : null;
+  const needsClientSelection = isAccountant && !selectedRegisteredClient;
 
   const selectedCompanyId = activeClient?.id ?? null;
   const clientObligations = obligations.filter(o => (o.companyId ?? null) === selectedCompanyId);
@@ -196,15 +208,18 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
         </div>
 
         {/* Card 4: Situação Fiscal */}
-        <div className="card" style={{ padding: '20px', borderLeft: isFiscalRegular ? '4px solid var(--emerald-500)' : '4px solid var(--red-500)' }}>
+        <div className="card" style={{ padding: '20px', borderLeft: needsClientSelection ? '4px solid var(--slate-300)' : isFiscalRegular ? '4px solid var(--emerald-500)' : '4px solid var(--red-500)' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
             <div>
               <p style={{ fontSize: '11.5px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.6px', color: 'var(--slate-400)' }}>
                 {t('dashboard:fiscalSituation')}
               </p>
               <h4 style={{ fontSize: '13.5px', fontWeight: 700, color: 'var(--slate-800)', marginTop: '4px' }}>
-                {activeClient?.name || user?.companyName || t('dashboard:companyFallback')}
+                {isAccountant
+                  ? selectedRegisteredClient?.name || t('dashboard:selectClient')
+                  : activeClient?.name || user?.companyName || t('dashboard:companyFallback')}
               </h4>
+              {!needsClientSelection && <>
               <p style={{ fontSize: '22px', fontWeight: 800, color: isFiscalRegular ? '#059669' : '#DC2626', marginTop: '8px' }}>
                 {isFiscalRegular ? t('common:statusRegular') : t('dashboard:fiscalAttention')}
               </p>
@@ -218,9 +233,10 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
               >
                 {isFiscalRegular ? t('dashboard:noFinesOrDelays') : t('dashboard:overdueObligations', { count: overdueObligations.length })}
               </span>
+              </>}
             </div>
-            <div style={{ width: '40px', height: '40px', borderRadius: '10px', backgroundColor: isFiscalRegular ? '#ECFDF5' : '#FEF2F2', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <ShieldCheck size={20} color={isFiscalRegular ? '#10B981' : '#EF4444'} />
+            <div style={{ width: '40px', height: '40px', borderRadius: '10px', backgroundColor: needsClientSelection ? 'var(--slate-100)' : isFiscalRegular ? '#ECFDF5' : '#FEF2F2', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <ShieldCheck size={20} color={needsClientSelection ? 'var(--slate-400)' : isFiscalRegular ? '#10B981' : '#EF4444'} />
             </div>
           </div>
         </div>
